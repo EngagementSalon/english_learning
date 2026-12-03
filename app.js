@@ -4351,9 +4351,19 @@ function dashDeptOptionsHtml(selected) {
 // v89：营次带「适用部门」——一个营次可只对本部门开放（如酒吧团队单独一期）；
 //   不勾选任何部门 = 全部部门适用（v88 行为）。
 function dashRoundsPanelHtml() {
-  const list = dashRoundList()
+  const listAll = dashRoundList()
   const curId = dashRoundCurId()
   const now = Date.now()
+  // v207：按部门筛选条收敛营次列表（'all' = 全部；未挂部门的 legacy 营次任何筛选下都显示）
+  const list = listAll.filter(r => dashRoundInDeptFilter(r, dashRoundDeptFilter))
+  // v207：筛选条（与挑战统计筛选条同风格；有营次才渲染，营次为 0 时不渲染）
+  const deptLabelOf = k => k === 'all'
+    ? t('roundDeptAll')
+    : ((typeof adminTabLabel === 'function' && adminTabLabel(k)) || k)
+  const deptBar = listAll.length ? `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px">
+      <span style="font-size:12px;color:#6b7280">${t('dashChDeptFilterLabel')}：</span>
+      ${dashRoundDeptBarOptions().map(k => `<button class="btn btn-sm ${dashRoundDeptFilter === k ? 'btn-primary' : 'btn-ghost'}" style="padding:3px 10px;font-size:12px" onclick="dashRoundDeptFilterSet('${escAttr(k)}')">${escHtml(deptLabelOf(k))}</button>`).join('')}
+    </div>` : ''
   const rows = list.map(r => {
     const st = dashRoundOpenState(r, now)
     const isCur = r.id === curId
@@ -4432,6 +4442,7 @@ function dashRoundsPanelHtml() {
           <button class="btn btn-ghost btn-sm" onclick="dashToggleRoundForm()">${t('dashRoundCancel')}</button>
         </div>
       </div>
+      ${deptBar}
       ${list.length ? `
       <div style="overflow-x:auto">
         <table class="admin-table" style="font-size:13px">
@@ -4446,7 +4457,7 @@ function dashRoundsPanelHtml() {
           </tr></thead>
           <tbody>${rows}</tbody>
         </table>
-      </div>` : `<div style="padding:18px;text-align:center;color:#9ca3af;font-size:13px">${t('dashRoundEmpty')}</div>`}
+      </div>` : `<div style="padding:18px;text-align:center;color:#9ca3af;font-size:13px">${listAll.length ? t('dashRoundFilterEmpty') : t('dashRoundEmpty')}</div>`}
     </div>`
 }
 // 收集新建表单里勾选的适用部门（空 = 全部部门）
@@ -4575,6 +4586,32 @@ function dashViewRound(el) {
 // 兼容旧调用名（v100 起的 dashRefreshExamGate → v107 并入 dashRefreshChGate）
 function dashRefreshExamGate() { dashRefreshChGate() }
 let dashRoundView = ''   // '' = 当前营次；否则为指定营次 id（看板统计筛选）
+// ====== v207：营次面板「分部门筛选」——营次过多时按部门收敛列表 ======
+// 口径与挑战统计筛选条（v89/v202）保持一致：'all' = 全部；'rizhao' = 日照大类；
+// 分部门 slug 精确匹配；大部门 key（rooms 等）匹配「自身 + 该大部门全部分部门」。
+// ★ 营次未挂部门（legacy 全部门营次）在任何筛选下都显示 —— 它本来就对全部门开放。
+let dashRoundDeptFilter = 'all'
+function dashRoundInDeptFilter(r, f) {
+  if (!f || f === 'all') return true
+  const list = (r && Array.isArray(r.depts)) ? r.depts.filter(Boolean) : []
+  if (!list.length) return true    // 全部门营次：任何筛选下都适用
+  return list.some(d => {
+    const s = String(d)
+    if (String(f).indexOf('/') >= 0) return s === f   // 分部门 slug：精确匹配
+    return s === f || s.indexOf(f + '/') === 0        // 大部门 key：自身 + 下属分部门
+  })
+}
+function dashRoundDeptFilterSet(k) {
+  dashRoundDeptFilter = String(k || 'all')
+  const p = document.getElementById('dashRoundsPanel')
+  if (p) p.innerHTML = dashRoundsPanelHtml()   // 只重绘营次面板，不动其它看板区块
+}
+// 营次筛选条选项：与挑战统计筛选条同源（v202 口径）—— 全部 / 日照大类 / 日照两分部 + 其余分部门与房务部
+function dashRoundDeptBarOptions() {
+  return ['all', 'rizhao', 'rizhao/canyin', 'rizhao/fangwu'].concat(
+    (typeof ADMIN_DEPT_TABS !== 'undefined' ? ADMIN_DEPT_TABS : []).filter(k => k !== 'all' && String(k).indexOf('rizhao/') !== 0)
+  )
+}
 // v105：最近一次渲染的挑战明细行（供批量补录筛选「进度已到 Day7 但 D7 无成绩」的学员）
 let _chDashRows = []
 // v89：看板挑战统计的部门筛选（'all' = 全部部门；否则大部门 key / 分部门 slug）

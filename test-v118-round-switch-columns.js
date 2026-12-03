@@ -144,13 +144,17 @@ assert(!appSrc.includes("document.getElementById('dashChGate')"), '老家：不�
 // v76/v100 更早的旧形态也不应复活
 assert(!appSrc.includes('function dashChExamGateHtml'), '更早形态 dashChExamGateHtml 仍未复活')
 assert(!appSrc.includes('function dashChOpenGateHtml'), '更早形态 dashChOpenGateHtml 仍未复活')
-// 营次表=全集视图：不得再引入按 dashChDept 过滤营次表的写法（那正是本次 bug 的成因）
+// 营次表=全集视图起步：v118 原护栏「不得按 dashChDept 过滤营次表」仍然成立；
+// v207 起允许按**独立的** dashRoundDeptFilter 筛选（legacy 空 depts 营次任何筛选下常显，
+// 与 v118 bug 的成因「按统计侧 dashChDept 过滤」语义不同）。
 {
   const iRows = panel.indexOf('const rows = list.map')
-  const iList = panel.indexOf('const list = dashRoundList()')
-  assert(iList > 0 && iRows > iList, '营次表数据源仍是 dashRoundList() 全集')
-  assert(!/const list = dashRoundList\(\)\.filter/.test(panel),
-    '营次表不再对 list 做部门 filter（避免「其他餐厅看不到」复现）')
+  const iList = panel.indexOf('const listAll = dashRoundList()')
+  assert(iList > 0 && iRows > iList, '营次表数据源仍是 dashRoundList()（v207 先取全集再筛选）')
+  assert(panel.indexOf('const list = listAll.filter(r => dashRoundInDeptFilter(r, dashRoundDeptFilter))') > 0,
+    'v207：营次表按独立状态 dashRoundDeptFilter + dashRoundInDeptFilter 筛选')
+  // v118 原 bug 护栏：营次表筛选绝不复用统计侧的 dashChDept 比较
+  assert(!/\bdashChDept\s*===/.test(panel), '营次表不按统计侧 dashChDept 过滤（「其他餐厅看不到」护栏仍在）')
   assert(!panel.includes('dashRoundUnderDept'), '营次表模板不再引用部门筛选函数')
 }
 

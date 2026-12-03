@@ -41,15 +41,16 @@ console.log('=== 组A 源码契约 ===')
 const ap = APP.replace(/\/\/[^\n]*/g, '')
 const NEW_BAR = "['all', 'rizhao', 'rizhao/canyin', 'rizhao/fangwu'].concat("
 ok('A1 新筛选条清单存在', ap.indexOf(NEW_BAR) >= 0)
-eq('A2 新清单出现次数 = 2（当期 + 总账，不抽公共函数）', (ap.match(new RegExp(escRe(NEW_BAR), 'g')) || []).length, 2, 'A2')
+// v207：营次面板新增部门筛选条 dashRoundDeptBarOptions()，内部复用同一清单写法 → 2 → 3
+eq('A2 新清单出现次数 = 3（当期 + 总账 + v207 营次面板）', (ap.match(new RegExp(escRe(NEW_BAR), 'g')) || []).length, 3, 'A2')
 ok("A3 旧清单 ['all'].concat( 不复现", ap.indexOf("['all'].concat(") < 0)
 eq('A4 ADMIN_DEPT_TABS 原样（题库 tab 不动）',
   grabConst(APP, 'ADMIN_DEPT_TABS'),
   "['dining/sig', 'dining/yan', 'dining/bar', 'dining/ird', 'rizhao/canyin', 'rizhao/fangwu', 'rooms', 'all']", 'A4')
 ok('A5 adminTabLabel 含 rizhao 分支 + typeof deptTree 守卫',
   /if \(tab === 'rizhao'\) return \(typeof deptTree === 'function' && deptTree\(\)\.rizhao && deptTree\(\)\.rizhao\.name\) \|\| '日照'/.test(ap))
-eq("A6 筛选条排除条件 String(k).indexOf('rizhao/') !== 0 出现 2 次",
-  (ap.match(/String\(k\)\.indexOf\('rizhao\/'\) !== 0/g) || []).length, 2, 'A6')
+eq("A6 筛选条排除条件 String(k).indexOf('rizhao/') !== 0 出现 3 次（v207 营次面板 +1）",
+  (ap.match(/String\(k\)\.indexOf\('rizhao\/'\) !== 0/g) || []).length, 3, 'A6')
 
 // ============================================================
 console.log('=== 组B 标签行为沙箱 ===')
