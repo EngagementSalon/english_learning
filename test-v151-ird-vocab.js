@@ -127,6 +127,7 @@ function mkChSandbox(dept, opts) {
   const BANK = vm.runInContext('BANK', base)
   const q12 = BANK.questions.filter(q => Number(q.category_id) === 12)
   const IRD_LO = 8700, IRD_HI = 8935, WORD_N = 59
+  const IRD_MENU_LO = 15000, IRD_MENU_HI = 16531
   const IRD = BANK.questions.filter(q => q.id >= IRD_LO && q.id <= IRD_HI)
   const S = IRD.filter(q => q.type === 'single')
   const L = IRD.filter(q => q.type === 'listen')
@@ -159,9 +160,9 @@ function mkChSandbox(dept, opts) {
       BANK.version === 9, `got ${BANK.version}`)
     assert('id 段与 v9 种子段（8001-8684）无交集',
       !BANK.questions.some(q => Number(q.category_id) === 12 && q.id >= 8001 && q.id <= 8684 && q.id >= IRD_LO && q.id <= IRD_HI))
-    assert('cat12 总量 = 4448（v9 块 684 + 客房送餐 236 + 艳中菜单 848 + 标帜菜单 2680）', q12.length === 4448, `got ${q12.length}`)
-    assert('本批之外的 cat12 题（684）都不属于 dining/ird',
-      q12.filter(q => !(q.id >= IRD_LO && q.id <= IRD_HI)).every(q => q.dept !== 'dining/ird'))
+    assert('cat12 总量 = 5980（v9 块 684 + 客房送餐词汇 236 + 艳中菜单 848 + 标帜菜单 2680 + 客房送餐菜单 1532）', q12.length === 5980, `got ${q12.length}`)
+    assert('除词汇批次与菜单批次外，其余 cat12 题都不属于 dining/ird',
+      q12.filter(q => !(q.id >= IRD_LO && q.id <= IRD_HI) && !(q.id >= IRD_MENU_LO && q.id <= IRD_MENU_HI)).every(q => q.dept !== 'dining/ird'))
   }
 
   // ---------- ② 每词四题齐全 ----------
@@ -313,8 +314,8 @@ function mkChSandbox(dept, opts) {
     assert('★ 本批 236 题全部进入本部门挑战池',
       IRD.every(q => poolSet.has(String(q.id))),
       JSON.stringify(IRD.filter(q => !poolSet.has(String(q.id))).map(q => q.id).slice(0, 10)))
-    assert('客房送餐部挑战池恰好 = 本批 236 题（该部门此前在该栏目 0 题）',
-      poolIds.length === 236, `got ${poolIds.length}`)
+    assert('客房送餐部挑战池 = 原词汇 236 题 + 新菜单 1532 题',
+      poolIds.length === 1768, `got ${poolIds.length}`)
     assert('池内题 id 唯一（challengePool 去重前无重复源）', poolSet.size === poolIds.length)
 
     // 结构缺口（v149 定式）：总量够但某难度档过少 → 序列缩水 → 点开始没反应
@@ -322,8 +323,8 @@ function mkChSandbox(dept, opts) {
       vm.runInContext('chBankDiffGap()', irdSb) === '',
       JSON.stringify(vm.runInContext('chBankDiffStats()', irdSb)))
     const st = vm.runInContext('chBankDiffStats()', irdSb)
-    assert('本部门分桶 {1:89, 2:118, 3:29}，三档均非空（桶2 不再恒空）',
-      st[1] === 89 && st[2] === 118 && st[3] === 29, JSON.stringify(st))
+    assert('本部门分桶 {1:664, 2:924, 3:180}，三档均非空',
+      st[1] === 664 && st[2] === 924 && st[3] === 180, JSON.stringify(st))
     assert('题库最大难度 = 3（无 L4，归桶为恒等映射）', st.max === 3, `got ${st.max}`)
 
     // 跨分队隔离：同大部门其它分队不得看到本批题
@@ -338,9 +339,9 @@ function mkChSandbox(dept, opts) {
     // 部门切片查询（练习页口径）
     const Store = vm.runInContext('Store', irdSb)
     const q = Store.queryQuestions({ category_id: 12, dept: 'dining/ird' })
-    assert('Store.queryQuestions({category_id:12, dept:dining/ird}) = 236', q.total === 236, `got ${q.total}`)
+    assert('Store.queryQuestions({category_id:12, dept:dining/ird}) = 1768', q.total === 1768, `got ${q.total}`)
     const major = Store.queryQuestions({ category_id: 12, dept: 'dining' })
-    assert('大部门 dining 视角 = 4448（含本批及后续菜单批次）', major.total === 4448, `got ${major.total}`)
+    assert('大部门 dining 视角 = 5980（含全部菜单批次）', major.total === 5980, `got ${major.total}`)
   }
 
   // ---------- ⑧ 端到端：练习序列不缩水 ----------
@@ -382,7 +383,7 @@ function mkChSandbox(dept, opts) {
     Store.init()
     const all = Store.getQuestions()
     const seeds = all.filter(q => Number(q.category_id) === 12)
-    assert('空库下 getQuestions 可见 4448 道 cat12 种子题', seeds.length === 4448, `got ${seeds.length}`)
+    assert('空库下 getQuestions 可见 5980 道 cat12 种子题', seeds.length === 5980, `got ${seeds.length}`)
     assert('种子题带 _seed 标记（管理端据此只读）', seeds.every(q => q._seed === true))
     assert('★ 种子题未被写入 localStorage（cat>=12 走运行时拼接）',
       (JSON.parse(base.localStorage.getItem('eq_questions')) || []).length === 0,

@@ -207,10 +207,10 @@ console.log('\n—— 组四 真实题库端到端 ——')
   const yan = seq.filter(d => d === 'dining/yan').length
   assert('4.2 ★ 练习序列 170 题 0 道艳中（线上 u1827 事故回归）', seq.length === 170 && yan === 0, { total: seq.length, yan })
   assert('4.3 ★ 序列不含 u1827', !run(`challengePool().some(q => String(q.id) === 'u1827')`))
-  assert('4.4 抽题池=236（ird 种子题）', run('chRoundBankQuestions().length') === 236, run('chRoundBankQuestions().length'))
-  assert('4.5 入口文案 chBankCount=236', run('chBankCount()') === 236)
-  assert('4.5b ★ 视角题库仍是全库（admin 切 ird 时 chBankQuestions=236，与抽题池同数但不依赖它）',
-    run('chBankQuestions().length') >= 236)
+  assert('4.4 抽题池=1768（ird 词汇 236 + 菜单 1532）', run('chRoundBankQuestions().length') === 1768, run('chRoundBankQuestions().length'))
+  assert('4.5 入口文案 chBankCount=1768', run('chBankCount()') === 1768)
+  assert('4.5b ★ 视角题库仍是全库（admin 切 ird 时 chBankQuestions=1768，与抽题池同数但不依赖它）',
+    run('chBankQuestions().length') >= 1768)
   // 真 ird 学员不受影响
   setSession('Rock', '饮食部·客房送餐部', false)
   const seq2 = JSON.parse(run(`JSON.stringify(challengePool().map(q => String(q.dept)))`))

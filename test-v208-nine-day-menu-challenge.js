@@ -13,6 +13,7 @@ function ok(name, cond, detail) {
 const src = f => fs.readFileSync(path.join(__dirname, f), 'utf8')
 const roundYan = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '_yen-round.json'), 'utf8'))
 const roundSig = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '_wsh-round.json'), 'utf8'))
+const roundIrd = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '_ird-round.json'), 'utf8'))
 
 const elements = {}
 function mkEl() {
@@ -80,6 +81,9 @@ function validateBatch(name, rec, wantCount) {
   console.log('\n🧪 v208 菜单九天挑战')
   validateBatch('艳中', roundYan, 848)
   validateBatch('标帜', roundSig, 2680)
+  const irdQs = validateBatch('客房送餐', roundIrd, 1532)
+  ok('客房送餐原236道词汇题保留', Store.getQuestions().filter(q => q.dept === 'dining/ird' && q.id >= 8700 && q.id <= 8935).length === 236)
+  ok('客房送餐菜单383项（跨品类同名英文去重后377项）', irdQs.length / 4 === 383 && new Set(irdQs.filter((q, i) => i % 4 === 0).map(q => q.question)).size === 377)
 
   console.log('\n2️⃣  九天结构与旧营次兼容')
   const days = JSON.parse(run('JSON.stringify(CHALLENGE_DAYS_V4)'))
@@ -120,13 +124,24 @@ function validateBatch(name, rec, wantCount) {
     return part.length === 30 && part.every(q => allowed.has(String(q.id)))
   }))
 
+  feed({ ...roundIrd, id: 'r7' }, 'dining/ird')
+  const irdPool = JSON.parse(run('JSON.stringify(challengePool())'))
+  const irdMeta = JSON.parse(run(`JSON.stringify(challengeStageMeta().filter(m => m.kind === 'practice'))`))
+  ok('客房送餐按天抽题总数210', irdPool.length === 210, String(irdPool.length))
+  ok('客房送餐每天30题且绝不跨日池', irdMeta.every(m => {
+    const allowed = new Set(roundIrd.chDayPools[String(m.day)].map(String))
+    const part = irdPool.slice(m.start, m.start + m.count)
+    return part.length === 30 && part.every(q => allowed.has(String(q.id)))
+  }))
+  ok('客房送餐前后测使用全期1768题', run('chRoundBankQuestions().length') === 1768 && run('chRoundDayQuestions(1).length') === 1768 && run('chRoundDayQuestions(9).length') === 1768)
+
   console.log('\n3️⃣  旧营次零影响')
   feed({ id: 'r-old-v2', name: 'old-v2', depts: ['dining/yan'], chPlan: 'v2', open: true, examOpen: true }, 'dining/yan')
   ok('旧 v2 仍为7天/190题/150练习', run('chDays().length') === 7 && run('chTotal()') === 190 && run('challengePool().length') === 150)
   ok('旧 v2 最后练习日6 / 考试日7', run('chLastPracticeDay()') === 6 && run('chLastTestDay()') === 7)
   feed({ id: 'r-old-v3', name: 'old-v3', depts: ['rizhao/canyin'], chPlan: 'v3', open: true, examOpen: true }, 'rizhao/canyin')
   ok('旧 v3 仍为21天/630题/570练习', run('chDays().length') === 21 && run('chTotal()') === 630 && run('challengePool().length') === 570)
-  ok('日照餐饮二期题池4448且含米饭四题', run('chRoundBankQuestions().length') === 4448 && run('[14676,14677,14678,14679].every(id => chRoundBankQuestions().some(q => q.id === id))'))
+  ok('日照餐饮二期题池5980且含米饭四题', run('chRoundBankQuestions().length') === 5980 && run('[14676,14677,14678,14679].every(id => chRoundBankQuestions().some(q => q.id === id))'))
   feed({ id: 'r-old-legacy', name: 'old-legacy', depts: ['dining/yan'], open: true, examOpen: true }, 'dining/yan')
   ok('旧经典版仍为7天/210题/170练习', run('chDays().length') === 7 && run('chTotal()') === 210 && run('challengePool().length') === 170)
 
