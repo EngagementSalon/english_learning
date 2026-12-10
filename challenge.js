@@ -1029,7 +1029,7 @@ function chDeptName() {
 }
 function chTitleText() {
   const d = chDeptName()
-  // v196/v208：21 天与 9 天营次标题不含「七天」
+  // v196/v208：21 天营次用专属标题；v4 对外仍叫「七天挑战」，仅流程为 7 天学习 + 首尾考试
   if (typeof chPlanIsV4 === 'function' && chPlanIsV4()) return d ? t('chTitleDept9', d) : t('chTitle9')
   if (typeof chPlanIsV3 === 'function' && chPlanIsV3()) return d ? t('chTitleDept21', d) : t('chTitle21')
   return d ? t('chTitleDept', d) : t('chTitle')

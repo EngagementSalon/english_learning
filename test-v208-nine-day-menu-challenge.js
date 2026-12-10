@@ -138,7 +138,7 @@ function validateBatch(name, rec, wantCount) {
   ok('新建营次接受 v4，不再降级成 v2', /o\.chPlan === 'v4'[\s\S]{0,120}o\.chPlan === 'v3'/.test(cs))
   ok('编辑营次接受 v4', /p\.chPlan === 'v2' \|\| p\.chPlan === 'v3' \|\| p\.chPlan === 'v4'/.test(cs))
   ok('看板天数与补录支持9天', /rec && rec\.chPlan === 'v4'\) return 9/.test(app) && /dashChDayCount\(\) === 9/.test(app) && /dashChManualDay9/.test(i18n))
-  ok('九天标题/导航/报告不误写七天', /chTitleDept9/.test(ch) && /navChallengeCh9/.test(ch) && /chReportTitle9/.test(ch) && /chIntro9/.test(i18n))
+  ok('v4 对外仍叫七天挑战（标题/导航/报告）', /chTitleDept9/.test(ch) && /navChallengeCh9/.test(ch) && /chReportTitle9/.test(ch) && /chIntro9/.test(i18n) && i18n.includes("chTitle9: '七天英文挑战'") && i18n.includes("navChallengeCh9: '🏅 七天挑战'") && i18n.includes("chReportTitle9: '七天进步报告'"))
   ok('中英九天词条成对', ['chTitle9', 'chTitleDept9', 'chIntro9', 'chReportTitle9', 'dashRoundPlanV4Tag', 'dashRoundPlanV4Title', 'dashRoundPlanV4', 'dashChManualDay9', 'chLevelSrc9'].every(k => (i18n.match(new RegExp('\\b' + k + ':', 'g')) || []).length === 2))
   ok('九天等级不并线下课', ch.includes("chPlanIsV4())) return capped"))
 
