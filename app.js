@@ -1383,7 +1383,8 @@ function challengeEntryHtml() {
   // v109：本部门暂无专属营次 → 说明卡（管理员切片到无营次部门时同样生效）
   // v110：判定已按「视角营次列表」——大部门视角其下分部门有营次即不拦（修复「饮食部看不到下属部门挑战」）
   if (typeof chNoRoundForDept === 'function' && chNoRoundForDept()) return challengeEntryNoRoundHtml()
-  const doneDays = CHALLENGE_DAYS.filter(d => chDayDone(d.day)).length
+  const entryDays = (typeof chDays === 'function') ? chDays() : CHALLENGE_DAYS
+  const doneDays = entryDays.filter(d => chDayDone(d.day)).length
   const locked = typeof chOpenLocked === 'function' && chOpenLocked()
   const st = typeof chRoundOpenState === 'function' ? chRoundOpenState() : { state: 'closed' }
   const rName = typeof chRoundName === 'function' ? chRoundName() : '第一期'
@@ -1399,7 +1400,7 @@ function challengeEntryHtml() {
         <div style="flex:1;min-width:0">
           <h3 style="margin:0 0 4px">${escHtml(title)} <span style="font-size:12px;font-weight:600;color:#2563eb">· ${escHtml(rName)}</span></h3>
           ${deptName ? `<p class="form-hint" style="margin:0 0 2px"><span style="font-size:11px;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;border-radius:999px;padding:1px 8px">🏷️ ${escHtml(deptName)}</span></p>` : ''}
-          <p class="form-hint" style="margin:0">${t('chEntryHint', doneDays)}</p>
+          <p class="form-hint" style="margin:0">${t('chEntryHint', doneDays, entryDays.length)}</p>
           ${lockHint}
         </div>
         <div style="font-size:22px;color:#9ca3af">›</div>
@@ -4208,6 +4209,7 @@ function dashOpenEditRound(el) {
         <option value="" ${!rec.chPlan ? 'selected' : ''}>${t('dashRoundPlanV1')}</option>
         <option value="v2" ${rec.chPlan === 'v2' ? 'selected' : ''}>${t('dashRoundPlanV2')}</option>
         <option value="v3" ${rec.chPlan === 'v3' ? 'selected' : ''}>${t('dashRoundPlanV3')}</option>
+        <option value="v4" ${rec.chPlan === 'v4' ? 'selected' : ''}>${t('dashRoundPlanV4')}</option>
       </select>
       <p class="form-hint" style="margin:4px 0 0">${t('dashRoundPlanHint')}</p>
     </div>
@@ -4379,7 +4381,9 @@ function dashRoundsPanelHtml() {
     // v188：天结构徽章 —— Day1/Day7 只考试的新结构（chPlan:'v2'）与老结构并存时，
     //   管理员必须能一眼分辨哪一期是哪种，否则会拿新口径去质问老数据。
     // v196：v3 = 21 天挑战徽章（紫色调，与 v2 绿色区分）。
-    const planTag = (r.chPlan === 'v3')
+    const planTag = (r.chPlan === 'v4')
+      ? ` <span title="${escAttr(t('dashRoundPlanV4Title'))}" style="font-size:11px;font-weight:800;color:#b45309;background:#fef3c7;border-radius:10px;padding:2px 8px">${t('dashRoundPlanV4Tag')}</span>`
+      : (r.chPlan === 'v3')
       ? ` <span title="${escAttr(t('dashRoundPlanV3Title'))}" style="font-size:11px;font-weight:800;color:#6d28d9;background:#ede9fe;border-radius:10px;padding:2px 8px">${t('dashRoundPlanV3Tag')}</span>`
       : (r.chPlan === 'v2')
       ? ` <span title="${escAttr(t('dashRoundPlanV2Title'))}" style="font-size:11px;font-weight:800;color:#047857;background:#d1fae5;border-radius:10px;padding:2px 8px">${t('dashRoundPlanV2Tag')}</span>`
@@ -4429,6 +4433,7 @@ function dashRoundsPanelHtml() {
           <select id="dashRoundPlan" style="padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;min-width:220px">
             <option value="v2" selected>${t('dashRoundPlanV2')}</option>
             <option value="v3">${t('dashRoundPlanV3')}</option>
+            <option value="v4">${t('dashRoundPlanV4')}</option>
             <option value="">${t('dashRoundPlanV1')}</option>
           </select>
           <p class="form-hint" style="margin:4px 0 0">${t('dashRoundPlanHint')}</p>
@@ -4488,9 +4493,11 @@ async function dashCreateRound() {
   const endAt = dashParseLocalDT(endEl && endEl.value)
   // v89：适用部门（不勾 = 全部部门）
   const depts = dashPickedDepts()
-  // v196：挑战结构（缺省 v2 = 考试独占一天；可选 v3 = 21 天挑战；'' = 旧结构）
+  // v196/v208：挑战结构（缺省 v2；v3 = 21 天；v4 = 9 天；'' = 旧结构）
   const planEl = document.getElementById('dashRoundPlan')
-  const chPlan = (planEl && planEl.value === 'v3') ? 'v3' : (planEl && planEl.value === '' ? '' : 'v2')
+  const chPlan = (planEl && ['v3', 'v4'].indexOf(planEl.value) >= 0)
+    ? planEl.value
+    : (planEl && planEl.value === '' ? '' : 'v2')
   // v152：显式选择是否顺手切换当前营次（不勾 = 只建期，当前期保持不动）
   const makeCurrent = !(curEl && curEl.checked === false)
   if (startAt && endAt && endAt <= startAt) { alert(t('dashRoundCreateFail')); return }
@@ -4903,6 +4910,8 @@ function dashManualScoreOpen(usernames, name) {
           <select id="dashChManualDay" style="width:100%;margin-top:4px;padding:8px;border:1px solid #d1d5db;border-radius:8px">
             ${dashChDayCount() === 21
               ? `<option value="21">${t('dashChManualDay21')}</option><option value="1">${t('dashChManualDay1')}</option>`
+              : dashChDayCount() === 9
+              ? `<option value="9">${t('dashChManualDay9')}</option><option value="1">${t('dashChManualDay1')}</option>`
               : `<option value="7">${t('dashChManualDay7')}</option><option value="1">${t('dashChManualDay1')}</option>`}
           </select>
         </label>
@@ -4947,7 +4956,7 @@ async function dashManualScoreSubmit(btn) {
   // v196：考试题量按营次结构取（21 天营次考试 30 题，其余 20 题）；
   //   阶段号 si：旧结构 Day7 的 test 在 si=1（前面还有练习），v2/v3 每天单阶段恒 si=0。
   const total = dashChDayCount() === 21 ? 30 : 20
-  const siOf = d => (dashChDayCount() === 21) ? 0 : (Number(d) === 7 ? 1 : 0)
+  const siOf = d => (dashChDayCount() === 21 || dashChDayCount() === 9) ? 0 : (Number(d) === 7 ? 1 : 0)
   let correct = Number((document.getElementById('dashChManualCorrect') || {}).value)
   if (!isFinite(correct)) correct = total
   correct = Math.max(0, Math.min(total, Math.round(correct)))
@@ -4974,7 +4983,8 @@ async function dashManualScoreSubmit(btn) {
 }
 // 批量补录：把当前表格里所有「进度已到 Day7 但 D7 无成绩」的学员一次性纳入弹窗
 function dashManualScoreBatch() {
-  const lack = (_chDashRows || []).filter(p => p.s7 == null && p.maxDay >= 7).map(p => p.username)
+  const lastDay = dashChDayCount()
+  const lack = (_chDashRows || []).filter(p => p.s7 == null && p.maxDay >= lastDay).map(p => p.username)
   if (!lack.length) { alert(t('dashChManualBatchEmpty')); return }
   if (!confirm(t('dashChManualBatchConfirm', lack.length))) return
   dashManualScoreOpen(lack, '')
@@ -5011,7 +5021,11 @@ function dashReconcileResultOpen(res) {
   if (old) old.remove()
   const list = res.missing.slice(0, 60)
   // 环节名：test 且 day=7 → 期末；test 且 day=1 → 摸底；其余为每日练习
-  const stageLabel = m => (m.kind === 'test' ? (Number(m.day) === (dashChDayCount() === 21 ? 21 : 7) ? t(dashChDayCount() === 21 ? 'dashChManualDay21' : 'dashChManualDay7') : t('dashChManualDay1')) : t('dashChReconcilePractice'))
+  const stageLabel = m => (m.kind === 'test'
+    ? (Number(m.day) === dashChDayCount()
+      ? t(dashChDayCount() === 21 ? 'dashChManualDay21' : (dashChDayCount() === 9 ? 'dashChManualDay9' : 'dashChManualDay7'))
+      : t('dashChManualDay1'))
+    : t('dashChReconcilePractice'))
   const box = document.createElement('div')
   box.id = 'dashReconcileModal'
   box.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.45);padding:16px'
@@ -5120,6 +5134,7 @@ function dashChDayCount() {
   const list = dashRoundList()
   const rec = list.find(r => String(r && r.id) === want) ||
               list.find(r => String(r && r.id) === String(dashRoundCurId() || ''))
+  if (rec && rec.chPlan === 'v4') return 9
   return (rec && rec.chPlan === 'v3') ? 21 : 7
 }
 function dashChGroupKey(p) {  // ⚠️ 判据次序要紧：门槛先判，再判成绩齐全度。
@@ -5440,8 +5455,9 @@ function renderDashChallengeBlock(rows) {
   //   矩阵列数 / 打卡格 / 期末列全部按 N 动态生成，绝不写死 7。
   const planV2 = !!(rdObj && rdObj.chPlan === 'v2')
   const planV3 = !!(rdObj && rdObj.chPlan === 'v3')
-  const chN = planV3 ? 21 : 7                      // 本营次天数（列数 / 打卡循环上限）
-  const chLastTest = planV3 ? 21 : 7               // 本营次最后一个考试日（期末列 / 上期期末参照）
+  const planV4 = !!(rdObj && rdObj.chPlan === 'v4')
+  const chN = planV4 ? 9 : (planV3 ? 21 : 7)       // 本营次天数（列数 / 打卡循环上限）
+  const chLastTest = planV4 ? 9 : (planV3 ? 21 : 7) // 本营次最后一个考试日（期末列 / 上期期末参照）
   // v88 营次筛选按钮组（多期并存时才有意义；单期时只显示提示行）
   // v94：rdList 已按 dashChDept 过滤 → 切到某部门后只列该部门的营次
   const filterBar = rdList.length > 1
@@ -5477,7 +5493,7 @@ function renderDashChallengeBlock(rows) {
     // 阶段数与 challenge.js 的天结构对应（旧结构 Day1/7 各 2 阶段，其余各 1 阶段），本地声明避免跨文件依赖
     // v188：新结构每天 1 阶段（见上方 planV2）→ 半圆不会再出现
     // v196：21 天结构每天同样只 1 阶段（Day1/Day21 考试、其余练习）
-    const stageCnt = (planV2 || planV3)
+    const stageCnt = (planV2 || planV3 || planV4)
       ? (() => { const m = {}; for (let d = 1; d <= chN; d++) m[d] = 1; return m })()
       : { 1: 2, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 7: 2 }
     const checkin = []
@@ -6153,6 +6169,7 @@ function dashUserDailyAllAcc(r) {
   //   否则 21 天营次的第 8 天起会被 dashUserDailyAcc 的 day>N 过滤整段丢弃。
   const daysOfSlug = slug => {
     const hit = rdList.filter(x => ((typeof dashRoundSlug === 'function') ? dashRoundSlug(x.id) : x.id) === slug)[0]
+    if (hit && hit.chPlan === 'v4') return 9
     return (hit && hit.chPlan === 'v3') ? 21 : 7
   }
   order.forEach((slug, gi) => {

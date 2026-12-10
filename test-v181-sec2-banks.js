@@ -180,11 +180,11 @@ console.log('\n[3] 与既有本地种子库（bank-data.js）id 不冲突')
   const oldIds = new Set(BANK.questions.map(q => String(q.id)))
   const hit = []
   SPEC.forEach(s => s.list.forEach(q => { if (oldIds.has(String(q.id))) hit.push(s.file + '#' + q.id) }))
-  assert('三批题与本地 1436 题（cat12 共 920 题）id 无交集', hit.length === 0, hit.slice(0, 5).join(' '))
+  assert('三批题与本地种子库（cat12 共 4444 题）id 无交集', hit.length === 0, hit.slice(0, 5).join(' '))
   const all = [].concat(BAR, YAN2, IRD2).map(q => String(q.id))
   assert('三批题合计 ' + all.length + ' 题内部也无重号', new Set(all).size === all.length, all.length - new Set(all).size)
-  assert('本地种子题库仍有 cat12 920 题（sig 633 / bar 51 / ird 236，yan 0）',
-    BANK.questions.filter(q => Number(q.category_id) === 12).length === 920 && BANK.version === 9, '')
+  assert('本地种子题库现有 cat12 4444 题（sig 3309 / bar 51 / ird 236 / yan 848）',
+    BANK.questions.filter(q => Number(q.category_id) === 12).length === 4444 && BANK.version === 9, '')
   assert('★ BANK.version 未被本次出题改动（仍为 9，不动版本铁律）', BANK.version === 9, BANK.version)
 }
 
@@ -258,10 +258,10 @@ console.log('\n[5] 三批题接入后各营次抽题池分桶容量 vs 计划需
 
   const CASES = [
     { label: '酒吧团队第一期', dept: 'dining/bar', plan: PLAN1, planName: '第一期', n: 303, gap: '0/0/0' },
-    { label: '艳中餐厅第二期', dept: 'dining/yan', plan: PLANH, planName: '进阶期', n: 489, gap: '0/0/0' },
+    { label: '艳中餐厅第二期', dept: 'dining/yan', plan: PLANH, planName: '进阶期', n: 1337, gap: '0/0/0' },
     { label: '客房送餐部第二期', dept: 'dining/ird', plan: PLANH, planName: '进阶期', n: 411, gap: '0/0/0' },
-    // 对照：标帜餐厅第一期桶3 不足（既有事实，证明「缺口 0」不是断言写松）
-    { label: '（对照）标帜餐厅第一期', dept: 'dining/sig', plan: PLAN1, planName: '第一期', n: 633, gap: '0/0/55' },
+    // 对照：标帜餐厅第一期在 v208 菜单题库补入后桶3 也已补足
+    { label: '（对照）标帜餐厅第一期', dept: 'dining/sig', plan: PLAN1, planName: '第一期', n: 3309, gap: '0/0/0' },
   ]
   CASES.forEach(c => {
     const list = poolOf(c.dept)

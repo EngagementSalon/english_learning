@@ -213,11 +213,11 @@ function feedRound(v2, id) {
   assert('app.js 用 chPlan === \'v2\' 判定新结构', /const planV2 = !!\(rdObj && rdObj\.chPlan === 'v2'\)/.test(appCode))
   // v196：stageCnt 改为 v2/v3 共用 IIFE（按 chN 动态生成全 1 映射；21 天营次每天同样只 1 阶段）
   assert('app.js v2/v3 结构阶段数全为 1（IIFE 按 chN 生成）',
-    appCode.includes('const stageCnt = (planV2 || planV3)') && appCode.includes('m[d] = 1'))
+    appCode.includes('const stageCnt = (planV2 || planV3 || planV4)') && appCode.includes('m[d] = 1'))
   assert('app.js 旧结构阶段数保持 {1:2,...,7:2}', /\{ 1: 2, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 7: 2 \}/.test(appCode))
-  assert('planV2 定义在 stageCnt 之前（作用域正确）', appCode.indexOf("const planV2 = !!(rdObj") < appCode.indexOf('const stageCnt = (planV2 || planV3)'), String(appCode.indexOf("const planV2 = !!(rdObj")) + '/' + String(appCode.indexOf('const stageCnt = (planV2 || planV3)')))
-  // v196：营次管理徽章 v3（21天/紫）优先于 v2（新天结构/绿）
-  assert('营次管理展示「新天结构/21天」徽章', /const planTag = \(r\.chPlan === 'v3'\)/.test(appCode) && /dashRoundPlanV2Tag/.test(I18N) && /dashRoundPlanV3Tag/.test(I18N))
+  assert('planV2 定义在 stageCnt 之前（作用域正确）', appCode.indexOf("const planV2 = !!(rdObj") < appCode.indexOf('const stageCnt = (planV2 || planV3 || planV4)'), String(appCode.indexOf("const planV2 = !!(rdObj")) + '/' + String(appCode.indexOf('const stageCnt = (planV2 || planV3 || planV4)')))
+  // v196/v208：营次管理徽章 v4（9天）/v3（21天）/v2（新天结构）并存
+  assert('营次管理展示「新天结构/21天/9天」徽章', /const planTag = \(r\.chPlan === 'v4'\)/.test(appCode) && /dashRoundPlanV2Tag/.test(I18N) && /dashRoundPlanV3Tag/.test(I18N) && /dashRoundPlanV4Tag/.test(I18N))
 
   // ── G. cloud-store
   console.log('\n8️⃣  G-2. cloud-store 归一与打标')

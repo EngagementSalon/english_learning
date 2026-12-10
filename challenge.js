@@ -146,6 +146,32 @@ const CHALLENGE_DIFF_PLAN_HARD_V2 = [
   [0, 0, 0], [13, 3, 14], [8, 4, 18], [4, 5, 21], [2, 6, 22], [1, 7, 22], [0, 0, 0],
 ]
 
+// ====== v208：9 天挑战（只对带 chPlan:'v4' 的营次生效）======
+// 用户口径（2026-12-10）：「两个七天挑战都变成考试独立在七天以外（总九天）」。
+//   · Day1：前测 20 题（仅一次）
+//   · Day2-8：七天学习练习，每日 30 题 × 7 = 210 题
+//   · Day9：后测 / 期末 20 题（仅一次）
+//   合计 20 + 210 + 20 = 250 题。考试不再占用七天学习日；旧 v1/v2/v3 营次完全不变。
+const CHALLENGE_DAYS_V4 = [
+  { day: 1, stages: [ { kind: 'test', count: 20 } ] },
+  { day: 2, stages: [ { kind: 'practice', count: 30 } ] },
+  { day: 3, stages: [ { kind: 'practice', count: 30 } ] },
+  { day: 4, stages: [ { kind: 'practice', count: 30 } ] },
+  { day: 5, stages: [ { kind: 'practice', count: 30 } ] },
+  { day: 6, stages: [ { kind: 'practice', count: 30 } ] },
+  { day: 7, stages: [ { kind: 'practice', count: 30 } ] },
+  { day: 8, stages: [ { kind: 'practice', count: 30 } ] },
+  { day: 9, stages: [ { kind: 'test', count: 20 } ] },
+]
+const CHALLENGE_TOTAL_V4 = CHALLENGE_DAYS_V4.reduce((s, d) => s + d.stages.reduce((x, y) => x + y.count, 0), 0)
+// 七天练习难度逐级递增；Day1/Day9 为考试日留空行。
+const CHALLENGE_DIFF_PLAN_V4 = [
+  [0, 0, 0], [26, 0, 4], [21, 0, 9], [16, 0, 14], [11, 0, 19], [6, 0, 24], [4, 0, 26], [1, 0, 29], [0, 0, 0],
+]
+const CHALLENGE_DIFF_PLAN_HARD_V4 = [
+  [0, 0, 0], [13, 3, 14], [8, 4, 18], [4, 5, 21], [2, 6, 22], [1, 7, 22], [1, 6, 23], [0, 5, 25], [0, 0, 0],
+]
+
 // v89：当前学员所属分部门（'dining/bar' 等 slug）；管理员/其他部门返回 ''（=不限部门，看全库）
 // v97：管理员跟随练习页「题目部门」切片 —— 切艳中即以艳中视角看挑战（标题/题库/营次/进度整体切换），
 //      切「全部部门」= 全库视角（与旧行为一致）。非管理员仍按本人 session 部门，切片对其无效。
@@ -226,6 +252,20 @@ function chRoundBankQuestions() {
       return pool.indexOf(d) >= 0 || majors.indexOf(d) >= 0
     })
   } catch (e) { return chBankQuestions() }
+}
+// v208：按天主题题池。营次未配置 chDayPools → 返回全期题池（老营次行为不变）。
+//   配置了但某天没有名单（如 Day1/Day7 前后测）→ 同样回全期题池。
+function chRoundDayQuestions(day) {
+  const all = chRoundBankQuestions()
+  try {
+    const rec = chRoundRecForCurrent()
+    const pools = rec && rec.chDayPools
+    const ids = pools && pools[String(day)]
+    if (!Array.isArray(ids) || !ids.length) return all
+    const want = new Set(ids.map(x => String(x)))
+    const out = all.filter(q => want.has(String(q.id)))
+    return out.length ? out : all
+  } catch (e) { return all }
 }
 // v196：部门 → 抽题池展开（跨大部门借题）。
 //   · 'rizhao/canyin'（日照-餐饮）→ 标帜/艳中/酒吧/客房送餐四队题库合集；
@@ -448,7 +488,20 @@ function chPlanIsV3() {
     return !!(rec && rec.chPlan === 'v3')
   } catch (e) { return false }
 }
-// v196：本营次「最后一个考试日」（v1/v2 = 7，v3 = 21）。
+// v208：9 天挑战（Day1 前测 / Day2-8 练习 / Day9 后测）。判定链路与 v2/v3 同构。
+function chPlanIsV4() {
+  try {
+    let rec = null
+    if (typeof chRoundRecForDept === 'function') rec = chRoundRecForDept()
+    if ((!rec || !rec.chPlan) && typeof CloudSync !== 'undefined' && Array.isArray(CloudSync._chRounds)) {
+      const id = (typeof chCurrentRound === 'function') ? String(chCurrentRound() || '') : ''
+      const hit = CloudSync._chRounds.find(r => r && String(r.id || '') === id)
+      if (hit) rec = hit
+    }
+    return !!(rec && rec.chPlan === 'v4')
+  } catch (e) { return false }
+}
+// v196：本营次「最后一个考试日」（v1/v2 = 7，v3 = 21，v4 = 9）。
 //   凡是写死 day===7 当期末的地方（期末判定 / 积分 3 倍权重 / 进步报告 / 打卡格考试态）
 //   都必须改用本函数 —— 写死 7 会让 21 天营次的期末考试失去考试身份（不锁 / 不 3 倍 / 不对比）。
 function chLastTestDay() {
@@ -465,6 +518,8 @@ function chLastTestDay() {
 //   `(typeof chDays === 'function') ? chDays() : CHALLENGE_DAYS` —— extractFn 沙箱只注入被抽到的函数，
 //   直接调用会在既有套件里抛 ReferenceError（v182 拆函数破注入契约的同类坑）。
 function chDays() {
+  const v4 = (typeof chPlanIsV4 === 'function') ? chPlanIsV4() : false
+  if (v4) return CHALLENGE_DAYS_V4
   const v3 = (typeof chPlanIsV3 === 'function') ? chPlanIsV3() : false
   if (v3) return CHALLENGE_DAYS_V3
   const v2 = (typeof chPlanIsV2 === 'function') ? chPlanIsV2() : false
@@ -481,12 +536,16 @@ function chLastPracticeDay() {
   return last || 7
 }
 function chTotal() {
+  const v4 = (typeof chPlanIsV4 === 'function') ? chPlanIsV4() : false
+  if (v4) return CHALLENGE_TOTAL_V4
   const v3 = (typeof chPlanIsV3 === 'function') ? chPlanIsV3() : false
   if (v3) return CHALLENGE_TOTAL_V3
   const v2 = (typeof chPlanIsV2 === 'function') ? chPlanIsV2() : false
   return v2 ? CHALLENGE_TOTAL_V2 : CHALLENGE_TOTAL
 }
 function chDiffPlan() {
+  const v4 = (typeof chPlanIsV4 === 'function') ? chPlanIsV4() : false
+  if (v4) return chIsHardRound() ? CHALLENGE_DIFF_PLAN_HARD_V4 : CHALLENGE_DIFF_PLAN_V4
   const v3 = (typeof chPlanIsV3 === 'function') ? chPlanIsV3() : false
   if (v3) return chIsHardRound() ? CHALLENGE_DIFF_PLAN_HARD_V3 : CHALLENGE_DIFF_PLAN_V3
   const v2 = (typeof chPlanIsV2 === 'function') ? chPlanIsV2() : false
@@ -720,9 +779,10 @@ function chLevelOf(accArg) {
     ? chLevelCapOfBench(bench, raw, chLevelMaxDay(), acc)
     : Math.max(1, Math.min(raw, Math.round(bench)))
   // v174：线下课均分并入（加权 70/30）。无分 → 原样返回 capped，行为与 v167 完全一致。
-  // v196：21 天营次（chPlan:'v3'）不并线下课 —— 用户口径「21 天挑战不显示线下课」，
-  //   展示与评定保持同一口径，绝不出现「页面不显示但暗地里加权」的隐形规则。
-  if (typeof chPlanIsV3 === 'function' && chPlanIsV3()) return capped
+  // v196/v208：21 天与 9 天营次不并线下课 —— 展示与评定保持同一口径，
+  //   绝不出现「页面不显示但暗地里加权」的隐形规则。
+  if ((typeof chPlanIsV3 === 'function' && chPlanIsV3()) ||
+      (typeof chPlanIsV4 === 'function' && chPlanIsV4())) return capped
   const cs = (typeof chCourseScore === 'function') ? chCourseScore() : null
   if (cs == null) return capped
   // ★ 用「挑战侧已压顶的等级」反推等效分数，而不是直接用原始准确率 ——
@@ -921,10 +981,11 @@ function chLevelCardHtml() {
         </div>`
       : ''
     // v174：分项展示 —— 让学员看懂等级是怎么算出来的（挑战 70% + 线下课 30%）
-    // v196：21 天营次不显示线下课（用户口径）—— 分项行改为纯挑战口径文案
+    // v196/v208：21 天与 9 天营次不显示线下课 —— 分项行改为纯挑战口径文案
+    const isV4 = (typeof chPlanIsV4 === 'function') && chPlanIsV4()
     const isV3 = (typeof chPlanIsV3 === 'function') && chPlanIsV3()
-    const srcHtml = isV3
-      ? `<div class="ch-lv-src">${escHtml(t('chLevelSrc21'))}</div>`
+    const srcHtml = (isV3 || isV4)
+      ? `<div class="ch-lv-src">${escHtml(t(isV4 ? 'chLevelSrc9' : 'chLevelSrc21'))}</div>`
       : (cs == null)
       ? `<div class="ch-lv-src">${escHtml(t('chLevelSrcNoCourse'))}</div>`
       : `<div class="ch-lv-src">${escHtml(t('chLevelSrcBlend',
@@ -968,7 +1029,8 @@ function chDeptName() {
 }
 function chTitleText() {
   const d = chDeptName()
-  // v196：21 天营次标题不含「七天」—— 显示「<部门>21天英文挑战」
+  // v196/v208：21 天与 9 天营次标题不含「七天」
+  if (typeof chPlanIsV4 === 'function' && chPlanIsV4()) return d ? t('chTitleDept9', d) : t('chTitle9')
   if (typeof chPlanIsV3 === 'function' && chPlanIsV3()) return d ? t('chTitleDept21', d) : t('chTitle21')
   return d ? t('chTitleDept', d) : t('chTitle')
 }
@@ -1196,6 +1258,38 @@ function challengePool() {
   const out = []
   // v111：配比按营次取（第二期及以后用 CHALLENGE_DIFF_PLAN_HARD，难度2/3 占比更高）
   const plan = (typeof chDiffPlan === 'function') ? chDiffPlan() : CHALLENGE_DIFF_PLAN
+  // v208：配置了按天题池的营次，逐日独立抽题，绝不跨主题串题。
+  //   仅练习日受影响；首尾考试日仍由 challengeTestQuestions 从全期题池抽取。
+  const dayPoolRec = chRoundRecForCurrent()
+  if (dayPoolRec && dayPoolRec.chDayPools && typeof dayPoolRec.chDayPools === 'object') {
+    const daysMeta = (typeof chDays === 'function') ? chDays() : CHALLENGE_DAYS
+    const dayOut = []
+    daysMeta.forEach(d => {
+      const practiceCount = d.stages.filter(s => s.kind === 'practice').reduce((n, s) => n + s.count, 0)
+      if (!practiceCount) return
+      const dayUniq = []
+      const daySeen = new Set()
+      chRoundDayQuestions(d.day).forEach(q => {
+        const k = String(q.id)
+        if (daySeen.has(k)) return
+        daySeen.add(k); dayUniq.push(q)
+      })
+      const dayBuckets = { 1: [], 2: [], 3: [] }
+      const dayMax = chBankMaxDiff(dayUniq)
+      dayUniq.forEach(q => dayBuckets[chDiffBucketOf(q && q.difficulty, dayMax)].push(q))
+      ;[1, 2, 3].forEach(bucket => {
+        const rng = challengeRng(chUserSeed() + d.day * 7919 + bucket * 104729)
+        for (let i = dayBuckets[bucket].length - 1; i > 0; i--) {
+          const j = Math.floor(rng() * (i + 1))
+          const tmp = dayBuckets[bucket][i]; dayBuckets[bucket][i] = dayBuckets[bucket][j]; dayBuckets[bucket][j] = tmp
+        }
+      })
+      const row = Array.isArray(plan[d.day - 1]) ? plan[d.day - 1] : [practiceCount, 0, 0]
+      const need = chPlanAllocate([row], dayBuckets)[0]
+      chDrawWithBackfill(need, dayBuckets).list.forEach(q => dayOut.push(q))
+    })
+    return dayOut
+  }
   // v149：先「全局配额求解」，再逐天取题 —— 两步缺一不可。
   //   为什么不能只靠 chDrawWithBackfill 的运行时借档：它是**逐天顺序执行**的，
   //   稀缺档（如桶3 只有 24 题）会被前几天先吃掉，后面几天只能借到更易的档 →
@@ -1866,7 +1960,7 @@ function chProgressHtml() {
     <div class="card" style="border:2px solid #f59e0b;margin-bottom:16px">
       <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:10px">
         <h3 style="margin:0">🎯 ${t('chProgressTitle')}</h3>
-        <span style="font-size:13px;color:#6b7280">${t('chProgressStages', doneStages)} · ${t('chProgressQ', doneQ, (typeof chTotal === 'function') ? chTotal() : CHALLENGE_TOTAL)}</span>
+        <span style="font-size:13px;color:#6b7280">${t('chProgressStages', doneStages, meta.length)} · ${t('chProgressQ', doneQ, (typeof chTotal === 'function') ? chTotal() : CHALLENGE_TOTAL)}</span>
       </div>
       <div style="display:flex;gap:6px;margin-bottom:12px">${cells}</div>
       <div style="height:10px;background:#e5e7eb;border-radius:5px;overflow:hidden">
@@ -2312,7 +2406,7 @@ function renderChallenge() {
     ${chReportHtml()}
     <div class="card">
       <h3>${escHtml(chTitleText())}</h3>
-      <p class="form-hint" style="margin-bottom:8px">${t((typeof chPlanIsV3 === 'function' && chPlanIsV3()) ? 'chIntro21' : ((typeof chPlanIsV2 === 'function' && chPlanIsV2()) ? 'chIntroV2' : 'chIntro'))}</p>
+      <p class="form-hint" style="margin-bottom:8px">${t((typeof chPlanIsV4 === 'function' && chPlanIsV4()) ? 'chIntro9' : ((typeof chPlanIsV3 === 'function' && chPlanIsV3()) ? 'chIntro21' : ((typeof chPlanIsV2 === 'function' && chPlanIsV2()) ? 'chIntroV2' : 'chIntro')))}</p>
       <p style="font-size:12px;color:#9ca3af;margin-bottom:12px">${t('chPoolInfo', bankN, (typeof chTotal === 'function') ? chTotal() : CHALLENGE_TOTAL)}</p>
       ${chBankShort() ? `<div class="feedback" style="background:#fffbeb;border:1px solid #fde68a;color:#92400e;font-size:12px;margin-bottom:10px">⚠️ ${t('chBankShortWarn', bankN, CHALLENGE_MIN_BANK)}</div>` : ''}
       ${chBankDiffGap() ? `<div class="feedback" style="background:#fffbeb;border:1px solid #fde68a;color:#92400e;font-size:12px;margin-bottom:10px">⚠️ ${t('chBankDiffWarn', chBankDiffGap())}</div>` : ''}
@@ -2336,7 +2430,9 @@ function refreshChallengeNavLabel() {
   try {
     const nav = document.getElementById('navChallenge')
     if (nav && typeof t === 'function') {
-      nav.textContent = (typeof chPlanIsV3 === 'function' && chPlanIsV3()) ? t('navChallengeCh21') : t('navChallengeCh')
+      nav.textContent = (typeof chPlanIsV4 === 'function' && chPlanIsV4())
+        ? t('navChallengeCh9')
+        : ((typeof chPlanIsV3 === 'function' && chPlanIsV3()) ? t('navChallengeCh21') : t('navChallengeCh'))
     }
   } catch (e) { /* 导航缺失时忽略 */ }
 }
@@ -2540,9 +2636,9 @@ function chReportHtml() {
   }).join('')
   return `
     <div class="card" style="border:2px solid #059669;margin-bottom:16px">
-      <h3>🏆 ${t((typeof chPlanIsV3 === 'function' && chPlanIsV3()) ? 'chReportTitle21' : 'chReportTitle')}</h3>
+      <h3>🏆 ${t((typeof chPlanIsV4 === 'function' && chPlanIsV4()) ? 'chReportTitle9' : ((typeof chPlanIsV3 === 'function' && chPlanIsV3()) ? 'chReportTitle21' : 'chReportTitle'))}</h3>
       <p style="font-size:14px;margin-bottom:10px"><strong>${t('chDay', 1)}：${s1} ${t('scoreUnit')}</strong> → <strong>${t('chDay', lastTest)}：${s7} ${t('scoreUnit')}</strong><br><span style="color:#059669;font-weight:700">${t('chDelta', s7 - s1)}</span></p>
-      <p style="font-size:12px;color:#6b7280;margin-bottom:8px">${t('chReportHint')}</p>
+      <p style="font-size:12px;color:#6b7280;margin-bottom:8px">${t('chReportHint', lastTest)}</p>
       ${bars}
     </div>`
 }

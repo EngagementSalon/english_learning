@@ -136,7 +136,7 @@ console.log('\n组〇 源码契约护栏')
   assert('app.js 每题统计行用真实题号 q.id', appCode.includes('qid: q.id,\n      question: q.question,\n      category:'))
   assert('_upqUnpack 仍是 id: String(x.i)（题号契约未动）', codeOnly(CLOUD_SRC).includes('id: String(x.i)'))
   assert('云端聚合仍按 String(d.qid) 建键（兼容数字/字符串两种线格式）', codeOnly(CLOUD_SRC).includes('const qid = String(d.qid)'))
-  // 存在性证据：挑战池（cat12）里艳中一道种子题都没有 → 艳中只能靠上传库 → 全站只有艳中会整卡缺失
+  // v208 起艳中已有菜单种子题，但云端上传库仍使用字符串 id → qidToWire 契约继续必要。
   const bank = (() => {
     const sb = { console, JSON, Date, window: {} }
     vm.createContext(sb)
@@ -146,8 +146,8 @@ console.log('\n组〇 源码契约护栏')
   const cat12 = (bank.questions || []).filter(q => Number(q.category_id) === 12)
   const yan12 = cat12.filter(q => q.dept === 'dining/yan').length
   const sig12 = cat12.filter(q => q.dept === 'dining/sig').length
-  assert('cat12 挑战池：艳中 = 0（艳中挑战题全来自上传库）', yan12 === 0, '实际 ' + yan12)
-  assert('cat12 挑战池：标帜 > 0（对照，说明别部门题号是数字）', sig12 > 0, '实际 ' + sig12)
+  assert('cat12 挑战池：艳中菜单种子题已存在（v208）', yan12 === 848, '实际 ' + yan12)
+  assert('cat12 挑战池：标帜含原题与菜单种子题', sig12 === 3309, '实际 ' + sig12)
   assert('种子库题号全是数字（全站唯一的字符串题号来源 = 上传库）', (bank.questions || []).every(q => typeof q.id === 'number'))
 }
 

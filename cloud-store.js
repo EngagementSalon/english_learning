@@ -136,6 +136,25 @@ function _roundsNorm(doc) {
     // v196：'v3' = 21 天挑战（Day1/Day21 考试 30 题、Day2-20 每天 30 题练习，总 630 题）。
     if (r.chPlan === 'v2') rec.chPlan = 'v2'
     if (r.chPlan === 'v3') rec.chPlan = 'v3'
+    // v208：'v4' = 9 天挑战（Day1 前测 / Day2-8 练习 / Day9 后测）。
+    if (r.chPlan === 'v4') rec.chPlan = 'v4'
+    // v208：营次可带「按天题池」。只有显式配置时才保留；存量营次不带 = 原抽题逻辑。
+    //   用于艳中菜单挑战：Day2–6 只练当天主题，Day1/Day7 仍从整套菜单抽前/后测。
+    if (r.chDayPools && typeof r.chDayPools === 'object' && !Array.isArray(r.chDayPools)) {
+      const pools = {}
+      Object.keys(r.chDayPools).forEach(k => {
+        // v4 只有 Day2-8 是练习日；首尾考试日不设主题池，脏配置直接剔除。
+        if (rec.chPlan === 'v4' && ['2', '3', '4', '5', '6', '7', '8'].indexOf(String(k)) < 0) return
+        const ids = r.chDayPools[k]
+        if (!Array.isArray(ids)) return
+        const clean = ids.map(x => String(x == null ? '' : x).trim()).filter(Boolean)
+        if (clean.length) pools[String(k)] = clean
+      })
+      if (Object.keys(pools).length) rec.chDayPools = pools
+    }
+    ;['menuVersion', 'itemCount', 'dishCount', 'sideCount', 'questionCount', 'idStart', 'idEnd'].forEach(k => {
+      if (r[k] !== undefined && r[k] !== null && r[k] !== '') rec[k] = r[k]
+    })
     // ★★ v152 关键：seq **只在原记录确实带正整数 seq 时才加上**。
     //   绝不能无条件写 `seq: 0` —— _roundSeqOf 是靠「seq 字段缺失」来识别
     //   「存量期、改按同组数组顺序现算」的。一旦给存量期补上 0，
@@ -1079,7 +1098,8 @@ const CloudSync = {
         // v188：新建营次一律用「考试独占一天」的新天结构（Day1 前测 / Day2-6 刷题 / Day7 期末考）。
         //   用户口径：「从以后的营次生效」—— 存量营次不补写此字段，继续按旧结构解释。
         // v196：支持显式指定 chPlan（'v3' = 21 天挑战；'' = 旧结构；不传缺省 'v2'）。
-        ...(o.chPlan === 'v3' ? { chPlan: 'v3' }
+        ...(o.chPlan === 'v4' ? { chPlan: 'v4' }
+          : o.chPlan === 'v3' ? { chPlan: 'v3' }
           : o.chPlan === '' ? {}
           : { chPlan: 'v2' }),
         at: manual ? Date.now() : 0,
@@ -1102,7 +1122,7 @@ const CloudSync = {
   },
   // 更新某营次字段。patch = { name, open, examOpen, startAt, endAt, examStartAt, examEndAt, chPlan }
   // 注意：这里 open/examOpen 一律按布尔值写入（不带 startAt/endAt 的排期修改请用 setChallengeOpen）。
-  // v196：chPlan 仅接受 'v2'/'v3' 显式写入（缺省字段不动，绝不把存量营次改写成任何结构）。
+  // v196/v208：chPlan 仅接受 'v2'/'v3'/'v4' 显式写入（缺省字段不动，绝不把存量营次改写成任何结构）。
   async setChallengeRound(id, patch) {
     const rid = String(id || '')
     if (!rid) return { ok: false, reason: 'noround' }
@@ -1119,7 +1139,7 @@ const CloudSync = {
       if ('endAt' in p) rec.endAt = Number(p.endAt) || 0
       if ('examStartAt' in p) rec.examStartAt = Number(p.examStartAt) || 0
       if ('examEndAt' in p) rec.examEndAt = Number(p.examEndAt) || 0
-      if ('chPlan' in p && (p.chPlan === 'v2' || p.chPlan === 'v3')) rec.chPlan = p.chPlan
+      if ('chPlan' in p && (p.chPlan === 'v2' || p.chPlan === 'v3' || p.chPlan === 'v4')) rec.chPlan = p.chPlan
       applied = true
       return { id: rid }
     }, check => {

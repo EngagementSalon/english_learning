@@ -185,8 +185,8 @@ ok('C6 app.js：dashUserDailyAllAcc 按营次取天数（chPlan===\'v3\' → 21�
 ok('C7 cloud-store：_roundsNorm 白名单收 v3（不无条件补默认）',
   CS.match(/if \(r\.chPlan === 'v3'\) rec\.chPlan = 'v3'/) !== null &&
   !/rec\.chPlan = r\.chPlan \|\| 'v2'/.test(CS))
-ok('C8 cloud-store：setChallengeRound 的 chPlan patch 只接受 v2/v3 显式值',
-  codeOnly(extractFn(CS, 'setChallengeRound')).includes("(p.chPlan === 'v2' || p.chPlan === 'v3')"))
+ok('C8 cloud-store：setChallengeRound 的 chPlan patch 只接受 v2/v3/v4 显式值',
+  codeOnly(extractFn(CS, 'setChallengeRound')).includes("(p.chPlan === 'v2' || p.chPlan === 'v3' || p.chPlan === 'v4')"))
 
 console.log('\n=== [D] 沙箱真跑（21 天不丢 Day8+ / 权重 / 补录口径） ===')
 // D1 dashUserDailyAllAcc：v3 营次 Day8-10 数据必须完整展开为 21 cells

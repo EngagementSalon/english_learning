@@ -159,7 +159,7 @@ function mkChSandbox(dept, opts) {
       BANK.version === 9, `got ${BANK.version}`)
     assert('id 段与 v9 种子段（8001-8684）无交集',
       !BANK.questions.some(q => Number(q.category_id) === 12 && q.id >= 8001 && q.id <= 8684 && q.id >= IRD_LO && q.id <= IRD_HI))
-    assert('cat12 总量 = 920（v9 块 684 + 本批 236）', q12.length === 920, `got ${q12.length}`)
+    assert('cat12 总量 = 4444（v9 块 684 + 客房送餐 236 + 艳中菜单 848 + 标帜菜单 2676）', q12.length === 4444, `got ${q12.length}`)
     assert('本批之外的 cat12 题（684）都不属于 dining/ird',
       q12.filter(q => !(q.id >= IRD_LO && q.id <= IRD_HI)).every(q => q.dept !== 'dining/ird'))
   }
@@ -340,7 +340,7 @@ function mkChSandbox(dept, opts) {
     const q = Store.queryQuestions({ category_id: 12, dept: 'dining/ird' })
     assert('Store.queryQuestions({category_id:12, dept:dining/ird}) = 236', q.total === 236, `got ${q.total}`)
     const major = Store.queryQuestions({ category_id: 12, dept: 'dining' })
-    assert('大部门 dining 视角 = 920（含本批）', major.total === 920, `got ${major.total}`)
+    assert('大部门 dining 视角 = 4444（含本批及后续菜单批次）', major.total === 4444, `got ${major.total}`)
   }
 
   // ---------- ⑧ 端到端：练习序列不缩水 ----------
@@ -382,7 +382,7 @@ function mkChSandbox(dept, opts) {
     Store.init()
     const all = Store.getQuestions()
     const seeds = all.filter(q => Number(q.category_id) === 12)
-    assert('空库下 getQuestions 可见 920 道 cat12 种子题', seeds.length === 920, `got ${seeds.length}`)
+    assert('空库下 getQuestions 可见 4444 道 cat12 种子题', seeds.length === 4444, `got ${seeds.length}`)
     assert('种子题带 _seed 标记（管理端据此只读）', seeds.every(q => q._seed === true))
     assert('★ 种子题未被写入 localStorage（cat>=12 走运行时拼接）',
       (JSON.parse(base.localStorage.getItem('eq_questions')) || []).length === 0,
