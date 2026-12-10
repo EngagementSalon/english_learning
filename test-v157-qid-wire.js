@@ -147,7 +147,7 @@ console.log('\n组〇 源码契约护栏')
   const yan12 = cat12.filter(q => q.dept === 'dining/yan').length
   const sig12 = cat12.filter(q => q.dept === 'dining/sig').length
   assert('cat12 挑战池：艳中菜单种子题已存在（v208）', yan12 === 848, '实际 ' + yan12)
-  assert('cat12 挑战池：标帜含原题与菜单种子题', sig12 === 3309, '实际 ' + sig12)
+  assert('cat12 挑战池：标帜含原题与菜单种子题', sig12 === 3313, '实际 ' + sig12)
   assert('种子库题号全是数字（全站唯一的字符串题号来源 = 上传库）', (bank.questions || []).every(q => typeof q.id === 'number'))
 }
 

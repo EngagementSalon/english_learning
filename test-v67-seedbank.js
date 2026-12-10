@@ -2,11 +2,11 @@
 // （v71 更新：cat12 原 228 道 voicematch「看字选音」已改造为 listen「听音选中文义」，
 //   改造后 listen 456 + single 228 = 684 题、id/difficulty 不变、干扰项同池且与同词 listen 题不相交）
 // （v151 更新：分类 12 追加「客房送餐部」批次 236 题（id 8700-8935，single/listen/voicematch/judge 各 59）。
-//   → cat12 由 684 → 920（v151）→ 4444（v208 艳中/标帜菜单）。**BANK.version 仍为 9**（cat>=12 走运行时拼接）。
+//   → cat12 由 684 → 920（v151）→ 4448（v208 艳中/标帜菜单）。**BANK.version 仍为 9**（cat>=12 走运行时拼接）。
 //   因新增批次引入了 judge（中文题干/2 选项）与 voicematch（英文选项），本文件里「cat12 全为英文题干+中文选项」
 //   「cat12 无 voicematch」等形态断言已按 **id 段分块**：v9 块（8001-8684）与客房送餐块（8700-8935）各自校验。
 //   客房送餐批次的专项断言在 test-v151-ird-vocab.js。）
-// ① BANK 结构：cat=12 存在，4444 题（v9 块 684 + 客房送餐 236 + 艳中菜单 848 + 标帜菜单 2676），dept 全为分部门 slug
+// ① BANK 结构：cat=12 存在，4448 题（v9 块 684 + 客房送餐 236 + 艳中菜单 848 + 标帜菜单 2680），dept 全为分部门 slug
 // ② getQuestions 拼接：v43 清空后的空库也能看到种子题（_seed 标记）；本地库同 id 题优先（去重防御）
 // ③ getCategories 拼接：空分类表 → 含 id=12；已含 → 不重复
 // ④ 老设备迁移（eq_bank_version=8 → 9）：分类表 = 线下课题库 + 种子新分类；派生题保留
@@ -67,7 +67,7 @@ function makeSandbox(pre) {
     //   两块形态不同（后者含 judge 的 2 选项/中文题干、voicematch 的英文选项），故按 id 段分别断言。
     const V9 = q12.filter(q => q.id >= 8001 && q.id <= 8684)
     const IRD = q12.filter(q => q.id >= 8700 && q.id <= 8935)
-    assert('cat12 共 4444 题（v9 块 684 + 客房送餐 236 + 艳中菜单 848 + 标帜菜单 2676）', q12.length === 4444, `got ${q12.length}`)
+    assert('cat12 共 4448 题（v9 块 684 + 客房送餐 236 + 艳中菜单 848 + 标帜菜单 2680）', q12.length === 4448, `got ${q12.length}`)
     assert('v9 块 684 题：listen 456 / single 228 / voicematch 0 / judge 0（v71 改造后）',
       V9.length === 684 && V9.filter(q => q.type === 'listen').length === 456 && V9.filter(q => q.type === 'single').length === 228 && V9.filter(q => q.type === 'voicematch').length === 0 && V9.filter(q => q.type === 'judge').length === 0,
       JSON.stringify(['listen', 'single', 'voicematch', 'judge'].map(ty => ty + ':' + V9.filter(q => q.type === ty).length)))
@@ -101,24 +101,24 @@ function makeSandbox(pre) {
     Store.init()
     const qs = Store.getQuestions()
     const seeds = qs.filter(q => Number(q.category_id) === 12)
-    assert('空库下可见 4444 道种子题（含全部菜单批次）', seeds.length === 4444, `got ${seeds.length}`)
+    assert('空库下可见 4448 道种子题（含全部菜单批次）', seeds.length === 4448, `got ${seeds.length}`)
     assert('种子题带 _seed 标记', seeds.every(q => q._seed === true))
     const cats = Store.getCategories()
     assert('分类下拉含 id=12', cats.some(c => Number(c.id) === 12 && c.name === '标帜餐厅常见词汇'), JSON.stringify(cats.map(c => c.id)))
     assert('localStorage 未被种子污染', (JSON.parse(sb.localStorage.getItem('eq_questions')) || []).length === 0)
     // v89：分类12 已按四分队打标。大部门 key 'dining' 走前缀匹配 → 应拿到全部分类12 题。
     const cat12q = Store.queryQuestions({ category_id: 12, dept: 'dining' })
-    assert('饮食部（大部门）按分类 12 拿到全部 4444 题', cat12q.total === 4444, `got ${cat12q.total}`)
+    assert('饮食部（大部门）按分类 12 拿到全部 4448 题', cat12q.total === 4448, `got ${cat12q.total}`)
     // 分部门 slug 只拿自己那部分
     const sigQ = Store.queryQuestions({ category_id: 12, dept: 'dining/sig' })
     const sigN = seeds.filter(q => q.dept === 'dining/sig').length
     assert('标帜餐厅按分类 12 只拿本分队题', sigQ.total === sigN, `got ${sigQ.total} 期望 ${sigN}`)
-    assert('标帜餐厅分类12 题数 < 全量（确已分流）', sigN < 4444, `sig=${sigN}`)
+    assert('标帜餐厅分类12 题数 < 全量（确已分流）', sigN < 4448, `sig=${sigN}`)
     const roomsQ = Store.queryQuestions({ category_id: 12, dept: 'rooms' })
     assert('房务部学员按分类 12 抽到 0 题', roomsQ.total === 0, `got ${roomsQ.total}`)
     // 练习页传字符串分类 id（startPractice 场景）
     const strQ = Store.queryQuestions({ category_id: '12', dept: 'dining' })
-    assert('category_id 传字符串也命中', strQ.total === 4444, `got ${strQ.total}`)
+    assert('category_id 传字符串也命中', strQ.total === 4448, `got ${strQ.total}`)
   }
 
   // ---------- ③ 老设备迁移 8→9 ----------
@@ -139,7 +139,7 @@ function makeSandbox(pre) {
       JSON.stringify(cats.map(c => c.id)))
     const qs = Store.getQuestions()
     assert('派生题保留', qs.some(q => q.question === '派生题甲'))
-    assert('种子题拼接可见（4444）', qs.filter(q => Number(q.category_id) === 12).length === 4444)
+    assert('种子题拼接可见（4448）', qs.filter(q => Number(q.category_id) === 12).length === 4448)
     assert('eq_bank_version 已升至 9', JSON.parse(sb.localStorage.getItem('eq_bank_version')) === 9)
     assert('分类表未写回 11 大主题（id=1 名实一致）', cats.find(c => Number(c.id) === 1).name === '线下课题库')
   }
@@ -166,7 +166,7 @@ function makeSandbox(pre) {
     const n = Store.rebuildBankFromCourse(doc.classes)
     assert('派生写入 1 题', n === 1, `got ${n}`)
     const qs = Store.getQuestions()
-    assert('种子题仍拼接可见（4444）', qs.filter(q => Number(q.category_id) === 12).length === 4444)
+    assert('种子题仍拼接可见（4448）', qs.filter(q => Number(q.category_id) === 12).length === 4448)
     assert('派生题可见', qs.some(q => q.question === 'Course derived X'))
     const cats = Store.getCategories()
     assert('分类表仍含 id=12', cats.some(c => Number(c.id) === 12))
@@ -210,7 +210,7 @@ function makeSandbox(pre) {
     assert('同词两 listen 干扰项无交集（排除同词 listen 干扰）', dSets[0].size === 3 && dSets[1].size === 3 && [...dSets[0]].every(o => !dSets[1].has(o)), JSON.stringify(milkListen.map(q => q.options)))
     assert('改造题干扰项来自同池中文释义（含奶基/餐饮词均可）', milkListen.every(q => q.options.slice(1).every(o => typeof o === 'string' && o.length > 0)))
     const explOk = q12.every(q => typeof q.explanation === 'string' && q.explanation.length > 4)
-    assert('全部有解析（所有 cat12 种子块，共 4444 题）', explOk)
+    assert('全部有解析（所有 cat12 种子块，共 4448 题）', explOk)
     // 干扰项不得等于正确项（v9 块全为中文选项）
     assert('v9 块中文干扰项 ≠ 正确释义（684 题）', V9.every(q => {
       const correct = q.options[q.answer[0]]

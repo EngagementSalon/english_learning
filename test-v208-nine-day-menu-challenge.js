@@ -79,7 +79,7 @@ function validateBatch(name, rec, wantCount) {
 ;(async () => {
   console.log('\n🧪 v208 菜单九天挑战')
   validateBatch('艳中', roundYan, 848)
-  validateBatch('标帜', roundSig, 2676)
+  validateBatch('标帜', roundSig, 2680)
 
   console.log('\n2️⃣  九天结构与旧营次兼容')
   const days = JSON.parse(run('JSON.stringify(CHALLENGE_DAYS_V4)'))
@@ -126,13 +126,14 @@ function validateBatch(name, rec, wantCount) {
   ok('旧 v2 最后练习日6 / 考试日7', run('chLastPracticeDay()') === 6 && run('chLastTestDay()') === 7)
   feed({ id: 'r-old-v3', name: 'old-v3', depts: ['rizhao/canyin'], chPlan: 'v3', open: true, examOpen: true }, 'rizhao/canyin')
   ok('旧 v3 仍为21天/630题/570练习', run('chDays().length') === 21 && run('chTotal()') === 630 && run('challengePool().length') === 570)
+  ok('日照餐饮二期题池4448且含米饭四题', run('chRoundBankQuestions().length') === 4448 && run('[14676,14677,14678,14679].every(id => chRoundBankQuestions().some(q => q.id === id))'))
   feed({ id: 'r-old-legacy', name: 'old-legacy', depts: ['dining/yan'], open: true, examOpen: true }, 'dining/yan')
   ok('旧经典版仍为7天/210题/170练习', run('chDays().length') === 7 && run('chTotal()') === 210 && run('challengePool().length') === 170)
 
   console.log('\n4️⃣  云端归一化与后台接线')
-  const normed = JSON.parse(run(`JSON.stringify(_roundsNorm({chRounds:[${JSON.stringify({ ...roundSig, id: 'r-sig', chDayPools: { 2: [12000, ' 12001 ', '', null], 9: [12002], bad: 'x' }, itemCount: 669 })}]}))`))
+  const normed = JSON.parse(run(`JSON.stringify(_roundsNorm({chRounds:[${JSON.stringify({ ...roundSig, id: 'r-sig', chDayPools: { 2: [12000, ' 12001 ', '', null], 9: [12002], bad: 'x' }, itemCount: 670 })}]}))`))
   ok('_roundsNorm 保留 v4', normed[0].chPlan === 'v4')
-  ok('_roundsNorm 清洗日池并保留 itemCount', normed[0].chDayPools['2'].join(',') === '12000,12001' && !normed[0].chDayPools['9'] && !normed[0].chDayPools.bad && normed[0].itemCount === 669, JSON.stringify(normed[0]))
+  ok('_roundsNorm 清洗日池并保留 itemCount', normed[0].chDayPools['2'].join(',') === '12000,12001' && !normed[0].chDayPools['9'] && !normed[0].chDayPools.bad && normed[0].itemCount === 670, JSON.stringify(normed[0]))
   const app = src('app.js'), cs = src('cloud-store.js'), ch = src('challenge.js'), i18n = src('i18n.js')
   ok('后台新建/编辑均提供 v4', (app.match(/value="v4"/g) || []).length >= 2)
   ok('新建营次接受 v4，不再降级成 v2', /o\.chPlan === 'v4'[\s\S]{0,120}o\.chPlan === 'v3'/.test(cs))

@@ -5739,5 +5739,10 @@ const BANK = {
     { id: 14673, category_id: 12, dept: 'dining/sig', type: 'listen', difficulty: 2, question: 'Blueberry', options: ['蓝莓', '紫苏糖浆', '蔓越莓', '柑橘油'], answer: [0], explanation: 'Blueberry = 蓝莓。配菜/配料：南方小城。' },
     { id: 14674, category_id: 12, dept: 'dining/sig', type: 'voicematch', difficulty: 2, question: 'Blueberry', options: ['Blueberry', 'Perilla Leaf Cordial', 'Lemon Juice', 'Elderflower Syrup'], answer: [0], explanation: 'Blueberry = 蓝莓。配菜/配料：南方小城。听选项读音，选出与题干一致的一项。' },
     { id: 14675, category_id: 12, dept: 'dining/sig', type: 'judge', difficulty: 1, question: '「蓝莓」的英文是 Blueberry。', options: ['正确', '错误'], answer: [0], explanation: 'Blueberry = 蓝莓。配菜/配料：南方小城。说法正确。' },
+    // 2026-12-10 吉利题量补充：Steamed Rice（米饭）× 4 题型
+    { id: 14676, category_id: 12, dept: 'dining/sig', type: 'single', difficulty: 1, question: 'Steamed Rice', options: ['米饭', '炸薯条', '土豆泥', '面包'], answer: [0], explanation: 'Steamed Rice = 米饭。标帜餐厅常用配菜。' },
+    { id: 14677, category_id: 12, dept: 'dining/sig', type: 'listen', difficulty: 2, question: 'Steamed Rice', options: ['米饭', '炒饭', '面条', '生菜'], answer: [0], explanation: 'Steamed Rice = 米饭。标帜餐厅常用配菜。' },
+    { id: 14678, category_id: 12, dept: 'dining/sig', type: 'voicematch', difficulty: 2, question: 'Steamed Rice', options: ['Steamed Rice', 'Fried Rice', 'Noodles', 'Mashed Potato'], answer: [0], explanation: 'Steamed Rice = 米饭。标帜餐厅常用配菜。听选项读音，选出与题干一致的一项。' },
+    { id: 14679, category_id: 12, dept: 'dining/sig', type: 'judge', difficulty: 2, question: '「米饭」的英文是 Steamed Rice。', options: ['正确', '错误'], answer: [0], explanation: 'Steamed Rice = 米饭。标帜餐厅常用配菜。说法正确。' },
   ]
 }
