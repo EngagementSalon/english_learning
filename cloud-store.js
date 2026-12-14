@@ -823,7 +823,7 @@ const CloudSync = {
   // 复用底账的 id + '_rec' 后缀，即使重复点击也不会在云端产生多条成绩）
   async reconcilePushScores(missing) {
     const list = Array.isArray(missing) ? missing : []
-    if (!list.length) return { ok: true, pushed: 0 }
+    if (!list.length) return { ok: this.syncState() !== 'error', pushed: 0 }
     list.forEach(m => {
       this.enqueue({
         id: 'rec_' + m.u + '_' + m.rd + '_' + m.day + '_' + m.si + '_' + m.kind,
@@ -832,7 +832,64 @@ const CloudSync = {
       })
     })
     await this.pushPending()
-    return { ok: true, pushed: list.length }
+    return { ok: this.syncState() !== 'error', pushed: list.length, pending: this._queue().length }
+  },
+
+  // v212：学员主动同步。先清空本机待上报队列，再拿“本机挑战进度”与云端 base+events 对账；
+  // 只补云端缺失的阶段，已有成绩（含管理员补录/重置存根）一律不覆盖。
+  // rows 由 challenge.js 从当前登录学员、当前营次的真实 done 阶段生成，不能传其他学员的数据。
+  async syncChallengeScores(rows) {
+    const list = (Array.isArray(rows) ? rows : []).filter(x => x && x.u && Number(x.day) > 0)
+    await this.pushPending()
+    if (this.syncState() === 'error') return { ok: false, reason: 'network', checked: list.length, pushed: 0 }
+    // 自动推送可能正在进行：此时不抢着补同阶段的第二条事件，让学员稍后再点一次。
+    if (this._queue().length) return { ok: false, reason: 'pending', checked: list.length, pushed: 0 }
+    let doc
+    try { doc = await this._getDoc() } catch (e) { return { ok: false, reason: 'network', checked: list.length, pushed: 0 } }
+    const me = this._user && this._user.u ? String(this._user.u) : ''
+    const key = (u, rd, day, si, kind) => [String(u), _roundSlugKey(rd), Number(day) || 0, Number(si) || 0, String(kind || 'practice')].join('|')
+    const seen = new Set()
+    const add = (u, rd, day, si, kind) => { if (!me || String(u) === me) seen.add(key(u, rd, day, si, kind)) }
+    Object.keys(doc.base || {}).forEach(u => {
+      const rec = doc.base[u]
+      if (!rec || u.charAt(0) === '_') return
+      ;(Array.isArray(rec.chy) ? rec.chy : []).forEach(x => { if (x) add(u, x.rd, x.day, x.si, x.kind) })
+    })
+    ;(doc.events || []).forEach(ev => {
+      if (ev && ev.ty === 'chy') { const d = ev.d || {}; add(ev.u, d.rd, d.day, d.si, d.kind) }
+    })
+    const candidates = me ? list.filter(x => String(x.u) === me) : list
+    const missing = [], dk = new Set()
+    candidates.forEach(x => {
+      const k = key(x.u, x.rd, x.day, x.si, x.kind)
+      if (seen.has(k) || dk.has(k)) return
+      dk.add(k)
+      missing.push({
+        u: String(x.u), n: x.n || String(x.u), rd: x.rd || '', day: Number(x.day) || 0,
+        si: Number(x.si) || 0, kind: String(x.kind || 'practice'), correct: Number(x.correct) || 0,
+        total: Number(x.total) || 0, usedSec: Number(x.usedSec) || 0, ts: Number(x.at) || Date.now(),
+      })
+    })
+    if (!missing.length) return { ok: true, checked: candidates.length, pushed: 0, remaining: 0 }
+    const pushed = await this.reconcilePushScores(missing)
+    let remaining = pushed.pending || 0
+    if (pushed.ok) {
+      try {
+        const check = await this._getDoc()
+        const after = new Set()
+        const addAfter = (u, rd, day, si, kind) => { if (!me || String(u) === me) after.add(key(u, rd, day, si, kind)) }
+        Object.keys(check.base || {}).forEach(u => {
+          const rec = check.base[u]
+          if (!rec || u.charAt(0) === '_') return
+          ;(Array.isArray(rec.chy) ? rec.chy : []).forEach(x => { if (x) addAfter(u, x.rd, x.day, x.si, x.kind) })
+        })
+        ;(check.events || []).forEach(ev => {
+          if (ev && ev.ty === 'chy') { const d = ev.d || {}; addAfter(ev.u, d.rd, d.day, d.si, d.kind) }
+        })
+        remaining = missing.filter(x => !after.has(key(x.u, x.rd, x.day, x.si, x.kind))).length
+      } catch (e) { remaining = missing.length }
+    }
+    return { ok: pushed.ok && remaining === 0, ...(pushed.ok ? {} : { reason: 'network' }), checked: candidates.length, pushed: missing.length, remaining }
   },
 
   // ---------- 平台品牌 Logo（全平台同步）----------

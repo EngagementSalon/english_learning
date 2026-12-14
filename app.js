@@ -2026,8 +2026,9 @@ function finishExam(timeout) {
 // 队列状态直接摊开给他看：已同步 ✅ / 同步中 ⏳ / 待同步 ⚠️（自动重试中）。
 // 状态由 CloudSync.syncState() 实时计算（队列长度 + 最近一次连接结果），
 // 页面刷新后依然如实 —— 队列是 localStorage 持久化的，不会因为刷新就变「已同步」。
-function syncBadgeHtml(id) {
+function syncBadgeHtml(id, opts) {
   if (typeof CloudSync === 'undefined' || typeof CloudSync.syncState !== 'function') return ''
+  const o = opts || {}
   const s = CloudSync.syncState()
   const map = {
     synced: { icon: '✅', key: 'syncDone', color: '#059669', bg: '#d1fae5', bd: '#a7f3d0' },
@@ -2035,16 +2036,21 @@ function syncBadgeHtml(id) {
     error: { icon: '⚠️', key: 'syncError', color: '#b45309', bg: '#fef3c7', bd: '#fcd34d' },
   }
   const v = map[s] || map.pending
-  return `<div id="${escAttr(id)}" style="margin:14px auto 0;max-width:560px;padding:10px 14px;border-radius:10px;background:${v.bg};border:1px solid ${v.bd};color:${v.color};font-size:13px;display:flex;align-items:center;gap:8px;justify-content:center;flex-wrap:wrap">
+  const buttonKey = o.buttonKey || 'syncRetryNow'
+  return `<div id="${escAttr(id)}" data-sync-badge="1" data-sync-always="${o.always ? '1' : '0'}" data-sync-button-key="${escAttr(buttonKey)}" style="margin:14px auto 0;max-width:560px;padding:10px 14px;border-radius:10px;background:${v.bg};border:1px solid ${v.bd};color:${v.color};font-size:13px;display:flex;align-items:center;gap:8px;justify-content:center;flex-wrap:wrap">
     <span style="font-size:15px">${v.icon}</span><span>${t(v.key)}</span>
-    ${s !== 'synced' ? `<button class="btn btn-sm" style="padding:2px 10px;font-size:12px" onclick="retrySyncNow(this)">${t('syncRetryNow')}</button>` : ''}
+    ${(o.always || s !== 'synced') ? `<button class="btn btn-sm" style="padding:2px 10px;font-size:12px" onclick="retrySyncNow(this)">${t(buttonKey)}</button>` : ''}
+    ${o.hint ? `<span style="flex-basis:100%;text-align:center;font-size:12px;font-weight:400">${t(o.hint)}</span>` : ''}
   </div>`
 }
-// 手动催一次上报（平时无需点，纯粹给学员一个安心按钮）
+// 手动同步：挑战页会从本机真实进度核对并补齐云端缺失阶段；其它结果页仍只催交队列。
 async function retrySyncNow(btn) {
   if (typeof CloudSync === 'undefined') return
   if (btn) { btn.disabled = true; btn.textContent = t('syncing') }
-  try { await CloudSync.pushPending() } catch (e) { /* 状态徽章会自动反映结果 */ }
+  try {
+    if (typeof syncMyChallengeScores === 'function') await syncMyChallengeScores(btn)
+    else await CloudSync.pushPending()
+  } catch (e) { /* 状态徽章会自动反映结果 */ }
   refreshSyncBadges()
 }
 // 就地刷新页面上所有同步徽章（不重绘整页，避免打断学员看解析）
@@ -2053,9 +2059,9 @@ function refreshSyncBadges() {
   document.querySelectorAll('[data-sync-badge]').forEach(el => {
     const id = el.id
     const tmp = document.createElement('div')
-    tmp.innerHTML = syncBadgeHtml(id)
+    tmp.innerHTML = syncBadgeHtml(id, { always: el.dataset && el.dataset.syncAlways === '1', buttonKey: (el.dataset && el.dataset.syncButtonKey) || 'syncRetryNow', hint: id === 'syncBadgeChMain' ? 'chSyncBadgeHint' : '' })
     const fresh = tmp.firstElementChild
-    if (fresh) { fresh.setAttribute('data-sync-badge', '1'); el.replaceWith(fresh) }
+    if (fresh) el.replaceWith(fresh)
   })
 }
 // 状态变化时自动刷新徽章（注册一次即可，见 init 末尾）
@@ -2086,7 +2092,7 @@ function renderExamResult() {
         </div>
       </div>
     </div>
-    <div data-sync-badge="1">${syncBadgeHtml('syncBadgeExam')}</div>
+    ${syncBadgeHtml('syncBadgeExam')}
     <h3 class="section-title">${t('reviewTitle')}</h3>
     ${examState.review.map((r, i) => {
       const q = r.q

@@ -1630,6 +1630,61 @@ function chCheckRemoteReset() {
 function challengeSave() {
   try { localStorage.setItem(chStorageKey(), JSON.stringify(challengeState)) } catch (e) {}
 }
+
+// v212：从本机真实完成阶段生成主动同步清单。只看当前登录学员 + 当前营次；
+// 管理员补录/从云端恢复的记录不反推上传，避免把已重置或人工改过的成绩“复活”。
+function chCollectLocalStageScores() {
+  try {
+    const s = (typeof Store !== 'undefined' && Store.getSession) ? Store.getSession() : null
+    if (!s || !s.username || !challengeState || !challengeState.days) return []
+    const u = String(s.username), rd = String(chCurrentRound() || '')
+    const out = []
+    ;(typeof chDays === 'function' ? chDays() : CHALLENGE_DAYS).forEach(d => {
+      (d.stages || []).forEach((cfg, si) => {
+        const r = chStageRec(d.day, si)
+        if (!r || !r.done || r.cleared || r.restored || r.manual) return
+        const total = Number(r.total), correct = Number(r.correct)
+        if (!Number.isFinite(total) || total <= 0 || !Number.isFinite(correct)) return
+        out.push({
+          u, n: s.name || u, rd, day: d.day, si, kind: cfg.kind || 'practice',
+          correct: Math.max(0, Math.min(total, correct)), total,
+          usedSec: Math.max(0, Number(r.usedSec) || 0), at: Number(r.at) || Date.now(),
+        })
+      })
+    })
+    return out
+  } catch (e) { return [] }
+}
+
+// 学员页常驻“同步我的成绩”：既催交队列，也从本机进度补齐云端缺失阶段。
+async function syncMyChallengeScores(btn) {
+  if (typeof CloudSync === 'undefined' || typeof CloudSync.syncChallengeScores !== 'function') return false
+  if (btn) { btn.disabled = true; btn.textContent = t('syncing') }
+  let res = null
+  try { res = await CloudSync.syncChallengeScores(chCollectLocalStageScores()) } catch (e) { res = null }
+  if (typeof refreshSyncBadges === 'function') refreshSyncBadges()
+  const msg = document.getElementById('chSyncMsg')
+  if (msg) {
+    msg.textContent = res && res.ok
+      ? (res.pushed > 0 ? t('syncRecoveredDone', res.pushed) : t('syncCheckDone'))
+      : t('syncRetryFailed')
+    msg.style.color = res && res.ok ? '#059669' : '#b45309'
+  }
+  return !!(res && res.ok)
+}
+
+function chSyncCardHtml() {
+  return `<div class="card" style="margin-bottom:16px;border:2px solid #bfdbfe;background:#eff6ff">
+    <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap">
+      <h3 style="margin:0">☁️ ${t('chSyncTitle')}</h3>
+      <span style="font-size:11px;color:#1d4ed8">${t('chSyncSafeTag')}</span>
+    </div>
+    <p class="form-hint" style="margin:6px 0 10px">${t('chSyncHint')}</p>
+    ${typeof syncBadgeHtml === 'function' ? syncBadgeHtml('syncBadgeChMain', { always: true, buttonKey: 'syncMyScores', hint: 'chSyncBadgeHint' }) : ''}
+    <div id="chSyncMsg" role="status" aria-live="polite" style="margin-top:8px;text-align:center;font-size:12px;color:#6b7280"></div>
+  </div>`
+}
+
 function chStageRec(day, si) {
   const d = challengeState && challengeState.days[day]
   return d && d.stages ? d.stages[si] : null
@@ -2393,6 +2448,7 @@ function renderChallenge() {
     ${chHardRoundHtml()}
     ${chLevelCardHtml()}
     ${chRoundBar}
+    ${chSyncCardHtml()}
     ${chClosedBanner}
     ${chProgressHtml()}
     <div class="card" style="border:2px solid #f59e0b;margin-bottom:16px">
@@ -2779,7 +2835,8 @@ function chRecordStage(correct, total, wrongQids) {
   if (!challengeState.days[chs.day]) challengeState.days[chs.day] = { stages: {} }
   const d = challengeState.days[chs.day]
   if (!d.stages) d.stages = {}
-  d.stages[chs.si] = { done: true, at: Date.now(), correct, total, wrong: (wrongQids || []).map(String) }
+  const stageUsedSec = chs.startedAt ? Math.max(0, Math.round((Date.now() - chs.startedAt) / 1000)) : 0
+  d.stages[chs.si] = { done: true, at: Date.now(), correct, total, usedSec: stageUsedSec, wrong: (wrongQids || []).map(String) }
   // v165：把「写入这一刻」的等级快照进 stage 记录 → 供下次差分取上一等级。
   //   ★ 必须在 chLevelApply 之前取（apply 会把 challengeState.lv 改成本次的新等级）。
   //   ★ typeof 守卫：切片沙箱只注入 chRecordStage 时盒外没有 chLevel（v161 同款教训）。
@@ -3027,7 +3084,7 @@ function chRenderResult() {
     <h3 class="section-title">${t('reviewTitle')}</h3>
     ${chs.review.map((r, i) => chReviewItemHtml(r, i)).join('')}` : ''
   el.innerHTML = hero + extraNote + report + review + `
-    <div data-sync-badge="1">${typeof syncBadgeHtml === 'function' ? syncBadgeHtml('syncBadgeCh') : ''}</div>
+    ${typeof syncBadgeHtml === 'function' ? syncBadgeHtml('syncBadgeCh') : ''}
     <div style="text-align:center;margin-top:24px">
       <button class="btn btn-primary" onclick="chBack()">${t('chBackToChallenge')}</button>
     </div>`

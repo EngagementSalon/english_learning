@@ -238,7 +238,7 @@ const docEvents = sb => (sb.__doc.events || [])
   ok(appSrc.indexOf("syncBadgeHtml('syncBadgeExam')") > appSrc.indexOf('function renderExamResult'),
     '徽章在 renderExamResult 内')
   // 挑战结果页
-  ok(chSrc.includes('data-sync-badge="1"') && chSrc.includes("syncBadgeHtml('syncBadgeCh')"), '七天挑战结果页插入同步徽章')
+  ok(appSrc.includes('data-sync-badge="1"') && chSrc.includes("syncBadgeHtml('syncBadgeCh')"), '七天挑战结果页插入同步徽章（v212 起徽章根节点自带 data-sync-badge）')
   ok(chSrc.indexOf("syncBadgeHtml('syncBadgeCh')") > chSrc.indexOf('function chRenderResult'),
     '徽章在 chRenderResult 内')
   // 管理员核对入口
